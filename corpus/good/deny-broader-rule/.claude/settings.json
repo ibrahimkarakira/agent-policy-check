@@ -1,1 +1,1 @@
-{ "permissions": { "deny": ["Bash(rm *)"] } }
+{ "permissions": { "deny": ["Bash(rm *)", "Bash(curl *)"] } }
