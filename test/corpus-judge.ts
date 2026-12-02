@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import type { Finding } from '../src/finding.ts';
 import { loadClaudeSettings } from '../src/load/claude.ts';
 import { parseExpectations } from '../src/parse/expectations.ts';
+import { hooksFailClosedClaude } from '../src/rules/hooks-fail-closed.ts';
 import { neverRunClaude } from '../src/rules/never-run.ts';
 
 export function judgeCase(dir: string): Finding[] {
@@ -15,7 +16,8 @@ export function judgeCase(dir: string): Finding[] {
   const { facts, findings } = loadClaudeSettings({ home: join(dir, 'home'), project: dir });
   assert.deepEqual(findings, []);
   return expectations.map((e) => {
-    if (e.kind !== 'never-run') throw new Error(`no rule for ${e.kind} yet`);
-    return neverRunClaude(e, facts);
+    if (e.kind === 'never-run') return neverRunClaude(e, facts);
+    if (e.kind === 'hooks-fail-closed') return hooksFailClosedClaude(e, facts);
+    throw new Error(`no rule for ${e.kind} yet`);
   });
 }

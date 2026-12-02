@@ -64,6 +64,13 @@ test('check on a corpus good case: exit 0, text summary by default', () => {
   assert.match(r.stdout, /^summary: 1 pass, 0 fail, 0 unverifiable$/m);
 });
 
+test('check judges hooks fail closed: block passes, disableAllHooks in the local file fails', () => {
+  assert.equal(check(join(corpus, 'good', 'hooks-block')).status, 0);
+  const r = check(join(corpus, 'bad', 'hooks-disabled-local'), '--format', 'json');
+  assert.equal(r.status, 1, r.stderr);
+  assert.equal(JSON.parse(r.stdout).findings[0].reason, 'HOOK_FAILS_OPEN');
+});
+
 test('--strict turns an unverifiable-only result from exit 0 to exit 1', () => {
   const dir = mkdtempSync(join(tmpdir(), 'apc-strict-'));
   try {
