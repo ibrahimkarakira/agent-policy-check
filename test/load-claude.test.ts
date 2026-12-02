@@ -52,6 +52,15 @@ test('a trailing comma is a SETTINGS_PARSE_ERROR; missing files are not errors',
   assert.deepEqual(f?.evidence, [{ file: '.claude/settings.json', key: '', value: undefined }]);
 });
 
+test('filesRead lists every file whose text was read, a broken one included', () => {
+  assert.deepEqual(load('merge').filesRead, [
+    '.claude/settings.local.json',
+    '.claude/settings.json',
+    '~/.claude/settings.json',
+  ]);
+  assert.deepEqual(load('trailing-comma').filesRead, ['.claude/settings.json']);
+});
+
 test('modelPicker is taken whole from user; project and local copies are ignored', () => {
   const { facts } = load('repo-scope');
   const picker = facts.filter((f) => f.key.startsWith('modelPicker'));
@@ -129,7 +138,7 @@ test('a parse error keeps the position when V8 reports one', () => {
 });
 
 test('no settings files at all yields no facts and no findings', () => {
-  assert.deepEqual(load('does-not-exist'), { facts: [], findings: [] });
+  assert.deepEqual(load('does-not-exist'), { facts: [], findings: [], filesRead: [] });
 });
 
 function withTemp(fn: (root: string) => void): void {
@@ -180,7 +189,7 @@ test('settings.json that is a directory is reported unverifiable, not thrown', (
 test('.claude that is a regular file means no settings, not a crash', () => {
   withTemp((root) => {
     writeFileSync(join(root, '.claude'), '');
-    assert.deepEqual(loadClaudeSettings({ home: join(root, 'no-home'), project: root }), { facts: [], findings: [] });
+    assert.deepEqual(loadClaudeSettings({ home: join(root, 'no-home'), project: root }), { facts: [], findings: [], filesRead: [] });
   });
 });
 

@@ -32,6 +32,8 @@ export interface ClaudeRoots {
 export interface Loaded {
   readonly facts: readonly Fact[];
   readonly findings: readonly Finding[];
+  // Settings files whose text was read (including ones that failed to parse), as shown to the user.
+  readonly filesRead: readonly string[];
 }
 
 const DOCS = 'https://code.claude.com/docs/en/settings';
@@ -55,6 +57,7 @@ function ignoredInRepoFile(key: string, value: unknown): boolean {
 export function loadClaudeSettings(roots: ClaudeRoots): Loaded {
   const facts: Fact[] = [];
   const findings: Finding[] = [];
+  const filesRead: string[] = [];
   // Per Fact key: the entries already contributed (lists) or null (scalar taken).
   const seen = new Map<string, Set<string> | null>();
 
@@ -62,6 +65,7 @@ export function loadClaudeSettings(roots: ClaudeRoots): Loaded {
   for (const src of SOURCES) {
     const read = readSettings(src, roots);
     if (read === undefined) continue;
+    if (read.read) filesRead.push(src.shown);
     if ('finding' in read) findings.push(read.finding);
     else {
       const entries = leaves(read.settings, '', 0);
@@ -105,10 +109,14 @@ export function loadClaudeSettings(roots: ClaudeRoots): Loaded {
       }
     }
   }
-  return { facts, findings };
+  return { facts, findings, filesRead };
 }
 
-type ReadResult = { readonly settings: Record<string, unknown> } | { readonly finding: Finding } | undefined;
+// read: the file's text was read, so it belongs in the report's filesRead.
+type ReadResult =
+  | { readonly read: true; readonly settings: Record<string, unknown> }
+  | { readonly read: boolean; readonly finding: Finding }
+  | undefined;
 
 // undefined: no file. A finding: a file Claude Code would not load, or one we did not read.
 function readSettings(src: (typeof SOURCES)[number], roots: ClaudeRoots): ReadResult {
@@ -118,22 +126,22 @@ function readSettings(src: (typeof SOURCES)[number], roots: ClaudeRoots): ReadRe
     // The repo controls its own files: a symlink or junction out of it could point at
     // runner secrets, which would then be printed as facts. Never read those.
     if (src.root === 'project' && !isInside(realpathSync(roots.project), real)) {
-      return { finding: notRead(src.shown, 'resolves to a path outside the repository (symlink or junction)') };
+      return { read: false, finding: notRead(src.shown, 'resolves to a path outside the repository (symlink or junction)') };
     }
     text = readFileSync(real, 'utf8');
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
     // No file, or `.claude` is not a directory: Claude Code finds nothing to load either.
     if (code === 'ENOENT' || code === 'ENOTDIR') return undefined;
-    return { finding: notRead(src.shown, `could not be read (${code ?? 'unknown error'})`) };
+    return { read: false, finding: notRead(src.shown, `could not be read (${code ?? 'unknown error'})`) };
   }
   try {
     const value: unknown = JSON.parse(text);
     return isObject(value)
-      ? { settings: value }
-      : { finding: parseError(src.shown, 'top level is not a JSON object') };
+      ? { read: true, settings: value }
+      : { read: true, finding: parseError(src.shown, 'top level is not a JSON object') };
   } catch (e) {
-    return { finding: parseError(src.shown, e instanceof Error ? e.message : String(e)) };
+    return { read: true, finding: parseError(src.shown, e instanceof Error ? e.message : String(e)) };
   }
 }
 
