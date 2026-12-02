@@ -19,7 +19,10 @@ export type ReasonCode =
   | 'SETTINGS_VALUE_SKIPPED'
   // A rule names the command but in `allow` or `ask`, not `deny`, or a `deny` rule matches only
   // the bare command or only some of its arguments (`Bash(rm -rf /tmp *)`), not every use.
-  | 'RULE_TOO_WEAK';
+  | 'RULE_TOO_WEAK'
+  // A PreToolUse hook handler lets the action through when it fails (no `onFailure: "block"`,
+  // or a type or mode that ignores it), or `disableAllHooks` is in effect.
+  | 'HOOK_FAILS_OPEN';
 
 // The part of a Fact a finding cites. value is undefined when the key is absent.
 export type Evidence = Pick<Fact, 'file' | 'key' | 'value'>;

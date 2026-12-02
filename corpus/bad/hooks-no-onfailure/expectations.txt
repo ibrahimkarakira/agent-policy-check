@@ -1,0 +1,2 @@
+[hooks] hooks fail closed
+[no-rm] never run rm -rf

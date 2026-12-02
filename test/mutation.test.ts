@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import type { Evidence } from '../src/finding.ts';
+import { handlerEvidence, preToolUseHandlers } from '../src/rules/hooks-fail-closed.ts';
 import { judgeCase } from './corpus-judge.ts';
 
 const good = join(import.meta.dirname, '..', 'corpus', 'good');
@@ -74,12 +75,21 @@ function mutations(file: string, value: unknown, key = '', edit = (f: (v: unknow
   return [{ file, key, value, apply: edit(() => (typeof value === 'boolean' ? !value : undefined)) }];
 }
 
+// Hook evidence is trimmed (no command, args, url or headers), so a PreToolUse group leaf counts
+// as cited when the evidence equals one of its handlers trimmed the same way.
+const hookEvidence = (m: Mutation): unknown[] =>
+  preToolUseHandlers([{ agent: 'claude', key: m.key, value: [m.value], file: m.file, scope: 'project' }]).map(
+    (h) => handlerEvidence(h).value,
+  );
+
 const cites = (evidence: readonly Evidence[], m: Mutation) =>
   evidence.some(
     (e) =>
       e.file === m.file &&
       e.key === m.key &&
-      (isDeepStrictEqual(e.value, m.value) || (Array.isArray(e.value) && e.value.some((v) => isDeepStrictEqual(v, m.value)))),
+      (isDeepStrictEqual(e.value, m.value) ||
+        (Array.isArray(e.value) && e.value.some((v) => isDeepStrictEqual(v, m.value))) ||
+        hookEvidence(m).some((v) => isDeepStrictEqual(v, e.value))),
   );
 
 function readFiles(dir: string): [shown: string, settings: unknown][] {

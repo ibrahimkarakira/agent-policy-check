@@ -6,6 +6,7 @@ import { loadClaudeSettings } from './load/claude.ts';
 import { parseExpectations } from './parse/expectations.ts';
 import { renderJson } from './report/json.ts';
 import { renderText } from './report/text.ts';
+import { hooksFailClosedClaude } from './rules/hooks-fail-closed.ts';
 import { neverRunClaude } from './rules/never-run.ts';
 
 // Replaced at build time from package.json by scripts/build.mjs.
@@ -98,7 +99,7 @@ function main(argv: string[]): number {
     if (expectations.length === 0) {
       return usageError(`${file}: no expectations to check`);
     }
-    const pending = expectations.find((e) => e.kind !== 'never-run');
+    const pending = expectations.find((e) => e.kind !== 'never-run' && e.kind !== 'hooks-fail-closed');
     if (pending) {
       return usageError(`${file}: line ${pending.line}: no rule for ${pending.kind} yet`);
     }
@@ -108,7 +109,13 @@ function main(argv: string[]): number {
     const loaded = loadClaudeSettings({ home, project: repo });
     const findings: Finding[] = [
       ...loaded.findings,
-      ...expectations.flatMap((e) => (e.kind === 'never-run' ? [neverRunClaude(e, loaded.facts)] : [])),
+      ...expectations.flatMap((e) =>
+        e.kind === 'never-run'
+          ? [neverRunClaude(e, loaded.facts)]
+          : e.kind === 'hooks-fail-closed'
+            ? [hooksFailClosedClaude(e, loaded.facts)]
+            : [],
+      ),
     ];
     process.stdout.write(
       format === 'json' ? renderJson(findings, { version: __VERSION__, filesRead: loaded.filesRead }) : renderText(findings),

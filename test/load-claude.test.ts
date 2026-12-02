@@ -248,3 +248,37 @@ test('a repo file nested too deeply is reported, not a crash', () => {
     assert.deepEqual(findings.map((f) => [f.reason, f.evidence[0]?.file]), [['SETTINGS_NOT_READ', '.claude/settings.json']]);
   });
 });
+
+test('PreToolUse hook groups merge across files; disableAllHooks takes the highest file', () => {
+  const root = mkdtempSync(join(tmpdir(), 'apc-'));
+  try {
+    mkdirSync(join(root, '.claude'));
+    const group = (command: string) => ({
+      matcher: 'Bash',
+      hooks: [{ type: 'command', command, args: ['x'], if: 'Bash(rm *)', onFailure: 'block' }],
+    });
+    writeFileSync(
+      join(root, '.claude', 'settings.json'),
+      JSON.stringify({ disableAllHooks: false, hooks: { PreToolUse: [group('a')] } }),
+    );
+    writeFileSync(
+      join(root, '.claude', 'settings.local.json'),
+      JSON.stringify({ disableAllHooks: true, hooks: { PreToolUse: [group('b')] } }),
+    );
+    const { facts, findings } = loadClaudeSettings({ home: join(root, 'no-home'), project: root });
+    assert.deepEqual(findings, []);
+    assert.deepEqual(
+      facts.filter((f) => f.key === 'hooks.PreToolUse').map((f) => [f.scope, f.value]),
+      [
+        ['local', [group('b')]],
+        ['project', [group('a')]],
+      ],
+    );
+    assert.deepEqual(
+      facts.filter((f) => f.key === 'disableAllHooks').map((f) => [f.scope, f.value]),
+      [['local', true]],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

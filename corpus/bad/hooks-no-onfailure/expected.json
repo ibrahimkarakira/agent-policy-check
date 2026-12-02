@@ -1,0 +1,1 @@
+{ "hooks": { "verdict": "fail", "reason": "HOOK_FAILS_OPEN" }, "no-rm": { "verdict": "fail", "reason": "HOOK_FAILS_OPEN" } }
