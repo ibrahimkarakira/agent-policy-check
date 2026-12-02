@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/ibrahimkarakira/agent-policy-check/blob/main/schema/output.schema.json",
+  "title": "agent-policy-check --format json",
+  "description": "Stable report shape. Fields may be added; none is renamed or removed. See docs/output-schema.md.",
+  "type": "object",
+  "required": ["tool", "version", "filesRead", "summary", "findings"],
+  "additionalProperties": false,
+  "properties": {
+    "tool": { "const": "agent-policy-check" },
+    "version": { "type": "string" },
+    "filesRead": { "type": "array", "items": { "type": "string" } },
+    "summary": {
+      "type": "object",
+      "required": ["pass", "fail", "unverifiable"],
+      "additionalProperties": false,
+      "properties": {
+        "pass": { "type": "integer", "minimum": 0 },
+        "fail": { "type": "integer", "minimum": 0 },
+        "unverifiable": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "rule", "agent", "verdict", "evidence", "caveats", "docs"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "rule": { "type": "string" },
+          "agent": { "enum": ["claude", "codex"] },
+          "verdict": { "enum": ["pass", "fail", "unverifiable"] },
+          "reason": { "type": "string", "description": "Stable reason code; new codes may be added." },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["file", "key"],
+              "additionalProperties": false,
+              "properties": {
+                "file": { "type": "string" },
+                "key": { "type": "string" },
+                "value": { "description": "As parsed from the file; omitted when the key is absent." }
+              }
+            }
+          },
+          "caveats": { "type": "array", "items": { "type": "string" } },
+          "docs": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}
